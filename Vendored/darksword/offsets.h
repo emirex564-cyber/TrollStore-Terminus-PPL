@@ -126,6 +126,11 @@ bool emergencyfixfunctiontobereplacedlateronquestionmark(void);
 
 void offsets_init(void);
 
+// Bundled lara-f2 profile selection (Profiles/<machine>/<build>.json).
+extern bool g_profile_applied;
+bool offsets_load_profile(void);
+NSString *offsets_profile_id(void);
+
 bool dlkcache(void);
 static bool resolvekernoffsets(NSString *kcpath);
 uint64_t getrootvnode(void);

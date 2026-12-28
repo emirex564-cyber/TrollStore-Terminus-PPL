@@ -584,6 +584,123 @@ static bool is_known_a_series_ipad_identifier(void) {
            strcmp(machine, "iPad14,2") == 0;
 }
 
+// Bundled lara-f2 profile coverage (Profiles/<machine>/<build>.json). Set when a
+// validated profile was applied for the running device/build; the hardcoded
+// version branches above are only a fallback for builds without a profile.
+bool g_profile_applied = false;
+static NSString *g_profile_id = nil;
+
+NSString *offsets_profile_id(void) {
+    return g_profile_id;
+}
+
+// Apply a profile's lara_offsets onto the globals through the same name->pointer
+// tables the NSUserDefaults override path uses, so there is a single source of
+// truth for offset names. Returns the number of globals populated.
+static NSUInteger apply_profile_offsets(NSDictionary *laraOffsets) {
+    NSUInteger applied = 0;
+    for (size_t i = 0; i < sizeof(koff32entries) / sizeof(koff32entries[0]); i++) {
+        NSString *key = [NSString stringWithUTF8String:koff32entries[i].name];
+        NSNumber *v = laraOffsets[key];
+        if ([v isKindOfClass:[NSNumber class]]) {
+            *koff32entries[i].value = v.unsignedIntValue;
+            applied++;
+        }
+    }
+    for (size_t i = 0; i < sizeof(koff64entries) / sizeof(koff64entries[0]); i++) {
+        NSString *key = [NSString stringWithUTF8String:koff64entries[i].name];
+        NSNumber *v = laraOffsets[key];
+        if ([v isKindOfClass:[NSNumber class]]) {
+            *koff64entries[i].value = v.unsignedLongLongValue;
+            applied++;
+        }
+    }
+    return applied;
+}
+
+// Derive the kernel VA window and PAC T1SZ from the profile's va_layout. The
+// canonical-high range bounds VM_MIN/MAX_KERNEL_ADDRESS (used by the KRW
+// canonical guard); bits gives t1sz_boot = 64 - bits for refreshpacmask().
+static void apply_profile_va_layout(NSDictionary *va) {
+    if (![va isKindOfClass:[NSDictionary class]]) return;
+    NSArray *ranges = va[@"kernel_va_ranges"];
+    if ([ranges isKindOfClass:[NSArray class]]) {
+        for (NSArray *r in ranges) {
+            if (![r isKindOfClass:[NSArray class]] || r.count != 2) continue;
+            uint64_t lo = [r[0] unsignedLongLongValue];
+            uint64_t hi = [r[1] unsignedLongLongValue];
+            if (lo >= 0xffffff8000000000ULL && hi > lo) {
+                VM_MIN_KERNEL_ADDRESS = lo;
+                VM_MAX_KERNEL_ADDRESS = hi;
+                break;
+            }
+        }
+    }
+    NSNumber *bits = va[@"bits"];
+    if ([bits isKindOfClass:[NSNumber class]]) {
+        unsigned b = bits.unsignedIntValue;
+        if (b >= 32 && b < 64) {
+            t1sz_boot = 64 - b;
+        }
+    }
+}
+
+// Select and apply the bundled lara-f2 profile for hw.machine + kern.osversion.
+// Fail-closed: returns false (leaving the hardcoded fallback in place) when no
+// profile exists for this exact build, so the Coordinator's offsetsAreValid()
+// gate still aborts unsupported builds rather than walking guessed offsets.
+bool offsets_load_profile(void) {
+    char machine[64] = {0};
+    char osversion[64] = {0};
+    size_t msz = sizeof(machine), osz = sizeof(osversion);
+    if (sysctlbyname("hw.machine", machine, &msz, NULL, 0) != 0) return false;
+    if (sysctlbyname("kern.osversion", osversion, &osz, NULL, 0) != 0) return false;
+
+    NSString *m = [NSString stringWithUTF8String:machine];
+    NSString *b = [NSString stringWithUTF8String:osversion];
+    NSString *subdir = [NSString stringWithFormat:@"Profiles/%@", m];
+    NSURL *url = [[NSBundle mainBundle] URLForResource:b withExtension:@"json"
+                                         subdirectory:subdir];
+    if (!url) {
+        printf("(offs) no bundled profile for %s/%s — falling back\n", machine, osversion);
+        return false;
+    }
+    NSData *data = [NSData dataWithContentsOfURL:url];
+    if (!data.length) return false;
+    NSError *err = nil;
+    NSDictionary *prof = [NSJSONSerialization JSONObjectWithData:data options:0 error:&err];
+    if (![prof isKindOfClass:[NSDictionary class]]) {
+        printf("(offs) profile parse failed for %s/%s: %s\n", machine, osversion,
+               err.localizedDescription.UTF8String ?: "?");
+        return false;
+    }
+    NSDictionary *lo = prof[@"lara_offsets"];
+    if (![lo isKindOfClass:[NSDictionary class]] || lo.count == 0) return false;
+
+    // Integrity: only trust a fully-covered profile (68/68, nothing missing).
+    NSDictionary *comp = prof[@"completeness"];
+    NSArray *missing = prof[@"missing"];
+    if ([comp isKindOfClass:[NSDictionary class]]) {
+        if ([comp[@"covered"] unsignedIntValue] != [comp[@"total"] unsignedIntValue]) {
+            printf("(offs) profile %s/%s incomplete — refusing\n", machine, osversion);
+            return false;
+        }
+    }
+    if ([missing isKindOfClass:[NSArray class]] && missing.count > 0) {
+        printf("(offs) profile %s/%s has missing offsets — refusing\n", machine, osversion);
+        return false;
+    }
+
+    NSUInteger applied = apply_profile_offsets(lo);
+    apply_profile_va_layout(prof[@"va_layout"]);
+    g_profile_applied = true;
+    g_profile_id = [NSString stringWithFormat:@"%@/%@", m, b];
+    printf("(offs) applied lara-f2 profile %s/%s (%lu offsets, uuid %s)\n",
+           machine, osversion, (unsigned long)applied,
+           [prof[@"kernel_uuid"] UTF8String] ?: "?");
+    return applied > 0;
+}
+
 void offsets_init(void) {
     if (!(SYSTEM_VERSION_GREATER_THAN_OR_EQUAL_TO(@"16.0") && SYSTEM_VERSION_LESS_THAN(@"27.3"))) {
         printf("(offs) only supported offset for iOS 16.0 - 27.2.x\n");
@@ -1412,9 +1529,14 @@ void offsets_init(void) {
         off_vm_map_header_links_next = 0x8;
     }
 
+    // Prefer the validated bundled lara-f2 profile for this exact machine/build
+    // over the hardcoded fallbacks above. User NSUserDefaults overrides still
+    // win (loadalloffsets runs last).
+    offsets_load_profile();
+
     loadalloffsets();
     refreshpacmask();
-    printf("(offs) initialized offsets\n");
+    printf("(offs) initialized offsets%s\n", g_profile_applied ? " (profile-driven)" : "");
 }
 
 uint64_t getmacprocenforceoff(void) {

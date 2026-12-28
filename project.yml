@@ -35,6 +35,12 @@ targets:
       # Localizations (en/ru/uk), picked from the system language.
       - path: Resources
         buildPhase: resources
+      # Bundled lara-f2 offset profiles, one per machine/build (1557 builds).
+      # Folder reference preserves Profiles/<machine>/<build>.json layout so
+      # offsets_load_profile() can select by hw.machine + kern.osversion.
+      - path: Profiles
+        buildPhase: resources
+        type: folder
     info:
       path: Info.plist
       properties:
