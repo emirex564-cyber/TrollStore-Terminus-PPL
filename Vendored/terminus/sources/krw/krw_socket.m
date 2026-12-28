@@ -453,12 +453,14 @@ typedef struct {
 
             uint64_t fileTable = 0, fileproc = 0, fileglob = 0;
             uint64_t slot = 0;
-            // proc->p_fd / fileproc->fp_glob / fileglob->fg_data come from the
-            // profile-driven offsets, not constants: p_fd is 0xd0 on 24B119 but
-            // was hardcoded 0xf8, which walked into __DATA_CONST and faulted the
-            // physical-aperture copyio. offsets_init() runs before krw_init.
-            if (!readPointer(selfProc + off_proc_p_fd, &fileTable,
-                             @"process file table") ||
+            // p_fd is an EMBEDDED filedesc offset inside proc, not a pointer:
+            // proc+0xd0 holds the filedesc header (0x220000dd on 24B119). The
+            // ofiles array pointer lives at proc + p_fd + fd_ofiles (0xd0+0x28
+            // = 0xf8), read in one shot — matches lara libkrw.m:2455
+            // kread64(proc + proc_p_fd + filedesc_fd_ofiles, &ofiles).
+            // offsets_init() applies the profile before krw_init runs.
+            if (!readPointer(selfProc + off_proc_p_fd + off_filedesc_fd_ofiles,
+                             &fileTable, @"process fd_ofiles array") ||
                 __builtin_mul_overflow((uint64_t)fds[1], 8ULL, &slot) ||
                 __builtin_add_overflow(fileTable, slot, &slot) ||
                 !readPointer(slot, &fileproc, @"receive fileproc") ||
