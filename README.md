@@ -87,16 +87,23 @@ xcodebuild -project TrollStoreTerminus.xcodeproj -scheme TrollStoreTerminus \
 
 ## CI
 
-`.github/workflows/build.yml` runs on a **GitHub-hosted** macOS runner
-(`macos-latest`), selects **Xcode 27** from the image, builds the unsigned IPA,
-uploads it as an artifact, and publishes a `main-latest` release. Triggers: push
-to `main`, `workflow_dispatch`, and the scheduled crons.
+`.github/workflows/build.yml` runs on a **self-hosted macOS runner labeled
+`xcode-27`** with Xcode 27 installed. GitHub-hosted images only ship Xcode 26.x,
+which cannot compile Terminus (`krw_bulk.m` pins the iOS 27 `HOST_VM_INFO64`
+layout), so a hosted runner is not an option until GitHub ships Xcode 27.
 
-The "Select Xcode 27" step picks `/Applications/Xcode_27*.app` and points
-`xcode-select` at it. If the hosted image does not ship Xcode 27 yet, that step
-fails loudly (Terminus cannot compile against the Xcode 26 SDK) — bump
-`runs-on` to whichever hosted image carries Xcode 27, or wait for the image to
-include it. `ldid`, `xcodegen`, and GNU `make` are installed via Homebrew.
+Register your Mac once:
+
+1. Install Xcode 27, then `sudo xcode-select -s /Applications/Xcode_27.app/Contents/Developer`.
+2. Repo **Settings → Actions → Runners → New self-hosted runner → macOS**, copy
+   the download/config commands, and add the label `xcode-27`:
+   `./config.sh --url https://github.com/Ezvxxx/TrollStore-Terminus --token <RUNNER_TOKEN> --labels xcode-27`
+3. `./run.sh` (or `./svc.sh install && ./svc.sh start` to keep it running).
+
+Triggers: push to `main`, `workflow_dispatch`, and the scheduled crons. No
+`pull_request` trigger, so untrusted fork PRs never run on your machine. The job
+selects Xcode 27, installs `ldid`/`xcodegen`/GNU make via brew if missing, builds
+the unsigned IPA, uploads the artifact, and publishes a `main-latest` release.
 
 ## Caveat: iOS 27 struct offsets
 

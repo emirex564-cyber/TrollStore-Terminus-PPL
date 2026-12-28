@@ -20,11 +20,15 @@ permissions:
 
 jobs:
   build:
-    # GitHub-hosted macOS runner. Terminus needs the iPhoneOS27 SDK, so we
-    # explicitly select Xcode 27 below. If the hosted image does not ship
-    # Xcode 27 yet, the "Select Xcode 27" step fails loudly rather than
-    ## silently building against the wrong SDK.
-    runs-on: macos-latest
+    # Self-hosted macOS runner with Xcode 27 installed, labeled "xcode-27".
+    # GitHub-hosted images only ship Xcode 26.x, which cannot compile Terminus
+    # (krw_bulk.m pins the iOS 27 HOST_VM_INFO64 layout). Register your Mac:
+    #   repo Settings -> Actions -> Runners -> New self-hosted runner (macOS)
+    #   ./config.sh --url https://github.com/Ezvxxx/TrollStore-Terminus \
+    #     --token <RUNNER_TOKEN> --labels xcode-27
+    # Only push-to-main / schedule / dispatch trigger this (no pull_request),
+    # so untrusted fork PRs never execute on your machine.
+    runs-on: xcode-27
     timeout-minutes: 40
 
     steps:
@@ -36,25 +40,22 @@ jobs:
       - name: Select Xcode 27
         run: |
           set -euo pipefail
-          echo "Xcodes present on this image:"
-          ls -d /Applications/Xcode*.app
           XCODE27="$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -1 || true)"
-          if [ -z "$XCODE27" ]; then
-            echo "::error::No Xcode 27 on this runner image. Terminus requires the iPhoneOS27 SDK (Xcode 26 cannot compile krw_bulk.m)."
-            echo "Available Xcodes:"; ls -d /Applications/Xcode*.app
-            exit 1
+          if [ -n "$XCODE27" ]; then
+            sudo xcode-select -s "$XCODE27/Contents/Developer"
           fi
-          echo "Selecting $XCODE27"
-          sudo xcode-select -s "$XCODE27/Contents/Developer"
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-path
 
       - name: Install deps (ldid, xcodegen, GNU make)
         run: |
           set -euo pipefail
-          brew install ldid xcodegen make
-          # GNU make ahead of the BSD/Apple make for the XPF Makefile.
-          echo "PATH=$(brew --prefix make)/libexec/gnubin:$PATH" >> "$GITHUB_ENV"
+          command -v ldid     >/dev/null 2>&1 || brew install ldid
+          command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
+          command -v gmake    >/dev/null 2>&1 || brew install make
+          if command -v brew >/dev/null 2>&1 && brew --prefix make >/dev/null 2>&1; then
+            echo "PATH=$(brew --prefix make)/libexec/gnubin:$PATH" >> "$GITHUB_ENV"
+          fi
 
       - name: Build unsigned IPA
         run: |
