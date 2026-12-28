@@ -1,0 +1,98 @@
+name: Build IPA
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+  schedule:
+    - cron: '0 0 1 4 *'
+    - cron: '0 0 30 6 *'
+    - cron: '0 0 28 9 *'
+    - cron: '0 0 27 12 *'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    # GitHub-hosted macOS runner. Terminus needs the iPhoneOS27 SDK, so we
+    # explicitly select Xcode 27 below. If the hosted image does not ship
+    # Xcode 27 yet, the "Select Xcode 27" step fails loudly rather than
+    # silently building against the wrong SDK.
+    runs-on: macos-latest
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Select Xcode 27
+        run: |
+          set -euo pipefail
+          echo "Xcodes present on this image:"
+          ls -d /Applications/Xcode*.app
+          XCODE27="$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -1 || true)"
+          if [ -z "$XCODE27" ]; then
+            echo "::error::No Xcode 27 on this runner image. Terminus requires the iPhoneOS27 SDK (Xcode 26 cannot compile krw_bulk.m)."
+            echo "Available Xcodes:"; ls -d /Applications/Xcode*.app
+            exit 1
+          fi
+          echo "Selecting $XCODE27"
+          sudo xcode-select -s "$XCODE27/Contents/Developer"
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-path
+
+      - name: Install deps (ldid, xcodegen, GNU make)
+        run: |
+          set -euo pipefail
+          brew install ldid xcodegen make
+          # GNU make ahead of the BSD/Apple make for the XPF Makefile.
+          echo "PATH=$(brew --prefix make)/libexec/gnubin:$PATH" >> "$GITHUB_ENV"
+
+      - name: Build unsigned IPA
+        run: |
+          set -euo pipefail
+          chmod +x build_ipa.sh
+          ./build_ipa.sh
+        env:
+          CONFIG: Release
+          ARTIFACTS: ${{ github.workspace }}/build/artifacts
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: TrollStoreTerminus-unsigned
+          path: build/artifacts/TrollStoreTerminus.ipa
+          if-no-files-found: error
+
+      - name: Publish latest main build
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          release_tag=main-latest
+          release_title="Latest main build"
+          release_notes="Unsigned IPA built from main commit [$GITHUB_SHA]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$GITHUB_SHA). iOS 27.0-27.2.1 only; permasigning is blocked by SPTM/TXM/PPL (see README)."
+
+          if gh release view "$release_tag" >/dev/null 2>&1; then
+            gh api --method PATCH \
+              "repos/$GITHUB_REPOSITORY/git/refs/tags/$release_tag" \
+              -f sha="$GITHUB_SHA" -F force=true >/dev/null
+            gh release upload "$release_tag" \
+              build/artifacts/TrollStoreTerminus.ipa --clobber
+            gh release edit "$release_tag" --target "$GITHUB_SHA" \
+              --title "$release_title" --notes "$release_notes" --latest
+          else
+            gh release create "$release_tag" \
+              build/artifacts/TrollStoreTerminus.ipa \
+              --target "$GITHUB_SHA" --title "$release_title" \
+              --notes "$release_notes" --latest
+          fi

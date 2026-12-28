@@ -1,0 +1,22 @@
+# Build output
+build/
+DerivedData/
+*.ipa
+
+# Generated Xcode project (regenerate with: xcodegen generate)
+*.xcodeproj
+
+# Built dylibs (rebuilt by build_ipa.sh / CI from Vendored/xpf)
+Vendored/xpf/output/
+Vendored/lib/*.dylib
+
+# Unused prebuilt OpenSSL blobs (the XPF dylib uses CommonCrypto, not these)
+Vendored/xpf/external/ChOma/external/ios/*.a
+
+# Xcode user state
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+
+# macOS
+.DS_Store

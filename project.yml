@@ -1,0 +1,107 @@
+name: TrollStoreTerminus
+options:
+  bundleIdPrefix: com.example
+  deploymentTarget:
+    iOS: "27.0"
+  createIntermediateGroups: true
+settings:
+  TARGETED_DEVICE_FAMILY: "1,2"
+
+targets:
+  TrollStoreTerminus:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - Coordinator
+      - Core
+      - UI
+      - path: Vendored/darksword
+      - path: Vendored/pe
+      - path: Vendored/TaskRop
+      - path: Vendored/ChOma
+      # Terminus kernel exploit (ANE HWX PlanarMap OOB -> kernel r/w).
+      - path: Vendored/terminus/sources
+        excludes:
+          - "krw/krw_bulk.m"
+      - path: Vendored/terminus/sources/krw/krw_bulk.m
+        compilerFlags: "-DKRW_SETUP_ONLY=1"
+      # libgrabkernel2 + partial are compiled straight into the app (no dylib).
+      - path: Vendored/terminus/third_party/libgrabkernel2/src
+      - path: Vendored/terminus/third_party/partial/src
+      # ANE HWX model plans, loaded from the bundle root by krw.m.
+      - path: Vendored/terminus/resources
+        buildPhase: resources
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: TrollStore Terminus
+        LSRequiresIPhoneOS: true
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: IPA Archive
+            LSHandlerRank: Owner
+            LSItemContentTypes:
+              - public.data
+              - public.item
+        LSSupportsOpeningDocumentsInPlace: true
+        UIFileSharingEnabled: true
+    dependencies:
+      - sdk: UIKit.framework
+      - sdk: Foundation.framework
+      - sdk: CoreFoundation.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.trollstoreterminus
+        PRODUCT_NAME: TrollStoreTerminus
+        INFOPLIST_FILE: Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGNING_REQUIRED: NO
+        CODE_SIGNING_ALLOWED: NO
+        DEVELOPMENT_TEAM: ""
+        PROVISIONING_PROFILE_SPECIFIER: ""
+        ARCHS: "arm64e"
+        VALID_ARCHS: "arm64e"
+        ONLY_ACTIVE_ARCH: NO
+        IPHONEOS_DEPLOYMENT_TARGET: "27.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SUPPORTED_PLATFORMS: iphoneos
+        SUPPORTS_MACCATALYST: NO
+        CLANG_ENABLE_MODULES: YES
+        CLANG_ENABLE_OBJC_ARC: YES
+        GCC_C_LANGUAGE_STANDARD: gnu17
+        GCC_OPTIMIZATION_LEVEL: 0
+        ENABLE_USER_SCRIPT_SANDBOXING: "NO"
+        ALWAYS_SEARCH_USER_PATHS: NO
+        # libxpf.dylib is embedded under Frameworks/ and resolved via @rpath.
+        LD_RUNPATH_SEARCH_PATHS:
+          - "@executable_path/Frameworks"
+        HEADER_SEARCH_PATHS:
+          - "$(SRCROOT)/Vendored/terminus/sources/krw"
+          - "$(SRCROOT)/Vendored/terminus/sources/kaslr"
+          - "$(SRCROOT)/Vendored/terminus/third_party/libgrabkernel2/include"
+          - "$(SRCROOT)/Vendored/terminus/third_party/partial/include"
+          - "$(SRCROOT)/Vendored/darksword"
+          - "$(SRCROOT)/Vendored/pe"
+          - "$(SRCROOT)/Vendored/TaskRop"
+          - "$(SRCROOT)/Vendored/lib"
+          - "$(SRCROOT)/Vendored/ChOma"
+          - "$(SRCROOT)/Vendored/include"
+          - "$(SRCROOT)/Vendored"
+        OTHER_LDFLAGS:
+          - "-L$(SRCROOT)/Vendored/lib"
+          - "-lxpf"
+          - "-lcompression"
+          - "-lz"
+        OTHER_CFLAGS:
+          - "-Wno-deprecated-declarations"
+          - "-Wno-unused-parameter"
+          - "-Wno-unused-function"
+    postBuildScripts:
+      - name: Embed libxpf.dylib
+        script: |
+          mkdir -p "${BUILT_PRODUCTS_DIR}/${FRAMEWORKS_FOLDER_PATH}"
+          cp -f "${SRCROOT}/Vendored/lib/libxpf.dylib" "${BUILT_PRODUCTS_DIR}/${FRAMEWORKS_FOLDER_PATH}/"
+        outputFiles:
+          - "$(BUILT_PRODUCTS_DIR)/$(FRAMEWORKS_FOLDER_PATH)/libxpf.dylib"
