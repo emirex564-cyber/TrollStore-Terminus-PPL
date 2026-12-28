@@ -16,6 +16,7 @@
 #import "IPAInstaller.h"
 #import "SpringBoardExecutor.h"
 #import "Logger.h"
+#import "Localization.h"
 
 // Offsets the post-exploit pipeline actually dereferences. The DarkSword
 // exploit-internal offsets (icmp6filt, so_usecount, pr_input) are irrelevant
@@ -80,16 +81,16 @@ NSNotificationName const CoordinatorStateChangedNotification = @"CoordinatorStat
 
 - (NSString *)stateText {
     switch (self.state) {
-        case AppStateIdle: return @"Sẵn sàng";
-        case AppStateExploiting: return @"Đang chạy Terminus (ANE kernel exploit)...";
-        case AppStateExtractingCDHash: return @"Đang phân tích IPA...";
-        case AppStateInjectingTrustCache: return @"Đang kiểm tra Trust Cache...";
-        case AppStateInstalling: return @"Đang cài đặt IPA...";
-        case AppStateRefreshingUI: return @"Đang làm mới SpringBoard...";
-        case AppStateSuccess: return @"Cài đặt thành công!";
+        case AppStateIdle: return TSLoc(@"state.idle");
+        case AppStateExploiting: return TSLoc(@"state.exploiting");
+        case AppStateExtractingCDHash: return TSLoc(@"state.extracting");
+        case AppStateInjectingTrustCache: return TSLoc(@"state.trustcache");
+        case AppStateInstalling: return TSLoc(@"state.installing");
+        case AppStateRefreshingUI: return TSLoc(@"state.refreshing");
+        case AppStateSuccess: return TSLoc(@"state.success");
         case AppStateInstalledNotSigned:
-            return @"Đã cài, nhưng chưa permasign — monitor chặn trust cache. App sẽ bị AMFI kill khi mở.";
-        case AppStateError: return [NSString stringWithFormat:@"Lỗi: %@", self.logMessage ?: @""];
+            return TSLoc(@"state.notsigned");
+        case AppStateError: return [NSString stringWithFormat:TSLoc(@"state.error_format"), self.logMessage ?: @""];
     }
 }
 
@@ -114,7 +115,7 @@ NSNotificationName const CoordinatorStateChangedNotification = @"CoordinatorStat
         SYSTEM_VERSION_GREATER_THAN_OR_EQUAL_TO(@"27.3")) {
         LOG_ERROR("Unsupported iOS version — Terminus requires 27.0–27.2.1");
         dispatch_async(dispatch_get_main_queue(), ^{
-            self.logMessage = @"iOS version not supported (Terminus requires 27.0–27.2.1)";
+            self.logMessage = TSLoc(@"error.unsupported_version");
             self.state = AppStateError;
         });
         return;
@@ -124,7 +125,7 @@ NSNotificationName const CoordinatorStateChangedNotification = @"CoordinatorStat
     if (!offsetsAreValid()) {
         LOG_ERROR("Kernel offsets not resolved — aborting to prevent kernel panic");
         dispatch_async(dispatch_get_main_queue(), ^{
-            self.logMessage = @"Kernel offsets not resolved for this iOS 27 build — device not supported or XPF failed. Aborted safely.";
+            self.logMessage = TSLoc(@"error.offsets");
             self.state = AppStateError;
         });
         return;
@@ -146,7 +147,7 @@ NSNotificationName const CoordinatorStateChangedNotification = @"CoordinatorStat
         NSError *extractError = nil;
         if (![IPAParser unzipIPAAt:ipaPath to:tmpDir error:&extractError]) {
             LOG_ERROR("Unzip failed: %s", extractError.localizedDescription.UTF8String);
-            [self failWithMessage:@"Giải nén IPA thất bại"];
+            [self failWithMessage:TSLoc(@"error.unzip")];
             [[NSFileManager defaultManager] removeItemAtURL:tmpDir error:nil];
             return;
         }
@@ -154,7 +155,7 @@ NSNotificationName const CoordinatorStateChangedNotification = @"CoordinatorStat
         NSURL *payloadDir = [tmpDir URLByAppendingPathComponent:@"Payload"];
         NSURL *appBundle = [IPAParser findAppBundleInPayload:payloadDir];
         if (!appBundle) {
-            [self failWithMessage:@"Không tìm thấy .app trong IPA"];
+            [self failWithMessage:TSLoc(@"error.noapp")];
             [[NSFileManager defaultManager] removeItemAtURL:tmpDir error:nil];
             return;
         }
@@ -166,7 +167,7 @@ NSNotificationName const CoordinatorStateChangedNotification = @"CoordinatorStat
         NSError *exploitError = nil;
         if (![TerminusExploit runWithError:&exploitError]) {
             [[NSFileManager defaultManager] removeItemAtURL:tmpDir error:nil];
-            [self failWithMessage:exploitError.localizedDescription ?: @"Terminus kernel exploit thất bại"];
+            [self failWithMessage:exploitError.localizedDescription ?: TSLoc(@"error.exploit")];
             return;
         }
 
@@ -176,7 +177,7 @@ NSNotificationName const CoordinatorStateChangedNotification = @"CoordinatorStat
         if (!selfProc || sbx_escape(selfProc) != 0) {
             [TerminusExploit shutdown];
             [[NSFileManager defaultManager] removeItemAtURL:tmpDir error:nil];
-            [self failWithMessage:@"Sandbox escape thất bại"];
+            [self failWithMessage:TSLoc(@"error.sandbox")];
             return;
         }
         LOG_INFO("Sandbox escaped");
@@ -186,7 +187,7 @@ NSNotificationName const CoordinatorStateChangedNotification = @"CoordinatorStat
         if (![KernelPatcher setPlatformBinaryWithError:&ppError]) {
             [TerminusExploit shutdown];
             [[NSFileManager defaultManager] removeItemAtURL:tmpDir error:nil];
-            [self failWithMessage:ppError.localizedDescription ?: @"P_PLATFORM thất bại"];
+            [self failWithMessage:ppError.localizedDescription ?: TSLoc(@"error.platform")];
             return;
         }
 
@@ -197,7 +198,7 @@ NSNotificationName const CoordinatorStateChangedNotification = @"CoordinatorStat
         if (!cdhash) {
             [TerminusExploit shutdown];
             [[NSFileManager defaultManager] removeItemAtURL:tmpDir error:nil];
-            [self failWithMessage:parseError.localizedDescription ?: @"CDHash extraction thất bại"];
+            [self failWithMessage:parseError.localizedDescription ?: TSLoc(@"error.cdhash")];
             return;
         }
         LOG_INFO("CDHash extracted (%d bytes)", (int)cdhash.length);
@@ -220,7 +221,7 @@ NSNotificationName const CoordinatorStateChangedNotification = @"CoordinatorStat
         if (![IPAInstaller installAppBundle:appBundle installedPath:&installedPath error:&installError]) {
             [TerminusExploit shutdown];
             [[NSFileManager defaultManager] removeItemAtURL:tmpDir error:nil];
-            [self failWithMessage:installError.localizedDescription ?: @"Cài đặt thất bại"];
+            [self failWithMessage:installError.localizedDescription ?: TSLoc(@"error.install")];
             return;
         }
         LOG_INFO("App installed to: %s", installedPath.UTF8String);
@@ -232,7 +233,7 @@ NSNotificationName const CoordinatorStateChangedNotification = @"CoordinatorStat
         NSError *sbError = nil;
         if (![SpringBoardExecutor refreshIconsForInstalledApp:installedPath error:&sbError]) {
             [TerminusExploit shutdown];
-            [self failWithMessage:sbError.localizedDescription ?: @"Làm mới SpringBoard thất bại"];
+            [self failWithMessage:sbError.localizedDescription ?: TSLoc(@"error.springboard")];
             return;
         }
 

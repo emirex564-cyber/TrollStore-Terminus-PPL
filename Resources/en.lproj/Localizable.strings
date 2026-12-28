@@ -1,0 +1,55 @@
+/* Tabs */
+"tab.install" = "Install";
+"tab.apps" = "Apps";
+"tab.settings" = "Settings";
+
+/* Pipeline state */
+"state.idle" = "Ready";
+"state.exploiting" = "Running Terminus (ANE kernel exploit)…";
+"state.extracting" = "Analyzing IPA…";
+"state.trustcache" = "Checking Trust Cache…";
+"state.installing" = "Installing IPA…";
+"state.refreshing" = "Refreshing SpringBoard…";
+"state.success" = "Installed successfully!";
+"state.notsigned" = "Installed, but not permasigned — the monitor blocks the trust cache. The app will be killed by AMFI on launch.";
+"state.error_format" = "Error: %@";
+
+/* Pipeline errors */
+"error.unsupported_version" = "iOS version not supported (Terminus requires 27.0–27.2.1)";
+"error.offsets" = "Kernel offsets not resolved for this iOS 27 build — device not supported or XPF failed. Aborted safely.";
+"error.unzip" = "Failed to unzip IPA";
+"error.noapp" = "No .app found in IPA";
+"error.exploit" = "Terminus kernel exploit failed";
+"error.sandbox" = "Sandbox escape failed";
+"error.platform" = "P_PLATFORM failed";
+"error.cdhash" = "CDHash extraction failed";
+"error.install" = "Installation failed";
+"error.springboard" = "SpringBoard refresh failed";
+
+/* Install screen */
+"install.nofile" = "No file selected";
+"install.select" = "Select IPA file";
+"install.pickipa" = "Please select a .ipa file";
+"install.processing" = "Processing…";
+"install.copyfail" = "Could not copy the IPA file";
+"install.cancelled" = "File selection cancelled";
+
+/* Apps screen */
+"apps.title" = "Apps";
+"apps.empty" = "No apps yet";
+
+/* Settings screen */
+"settings.title" = "Settings";
+"settings.section.system" = "System";
+"settings.section.options" = "Options";
+"settings.section.exploit" = "Exploit";
+"settings.section.about" = "About";
+"settings.iosversion" = "iOS version";
+"settings.device" = "Device";
+"settings.persistence" = "Persistence (Beta)";
+"settings.persistence.footer" = "Keep root privileges after reboot (requires re-exploit)";
+"settings.kernelstate" = "Kernel state";
+"settings.kernel.error" = "Error";
+"settings.kernel.inactive" = "Not active";
+"settings.kernel.krw" = "KRW ready";
+"settings.version" = "Version";

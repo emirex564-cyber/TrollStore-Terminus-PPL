@@ -1,0 +1,55 @@
+/* Tabs */
+"tab.install" = "Установка";
+"tab.apps" = "Приложения";
+"tab.settings" = "Настройки";
+
+/* Pipeline state */
+"state.idle" = "Готово";
+"state.exploiting" = "Запуск Terminus (ANE kernel exploit)…";
+"state.extracting" = "Анализ IPA…";
+"state.trustcache" = "Проверка Trust Cache…";
+"state.installing" = "Установка IPA…";
+"state.refreshing" = "Обновление SpringBoard…";
+"state.success" = "Установлено успешно!";
+"state.notsigned" = "Установлено, но без permasign — монитор блокирует trust cache. Приложение будет закрыто AMFI при запуске.";
+"state.error_format" = "Ошибка: %@";
+
+/* Pipeline errors */
+"error.unsupported_version" = "Версия iOS не поддерживается (Terminus требует 27.0–27.2.1)";
+"error.offsets" = "Смещения ядра не определены для этой сборки iOS 27 — устройство не поддерживается или XPF завершился с ошибкой. Безопасно прервано.";
+"error.unzip" = "Не удалось распаковать IPA";
+"error.noapp" = "В IPA не найден .app";
+"error.exploit" = "Kernel-эксплойт Terminus завершился с ошибкой";
+"error.sandbox" = "Побег из песочницы не удался";
+"error.platform" = "P_PLATFORM завершился с ошибкой";
+"error.cdhash" = "Извлечение CDHash не удалось";
+"error.install" = "Установка не удалась";
+"error.springboard" = "Обновление SpringBoard не удалось";
+
+/* Install screen */
+"install.nofile" = "Файл не выбран";
+"install.select" = "Выбрать файл IPA";
+"install.pickipa" = "Пожалуйста, выберите файл .ipa";
+"install.processing" = "Обработка…";
+"install.copyfail" = "Не удалось скопировать файл IPA";
+"install.cancelled" = "Выбор файла отменён";
+
+/* Apps screen */
+"apps.title" = "Приложения";
+"apps.empty" = "Пока нет приложений";
+
+/* Settings screen */
+"settings.title" = "Настройки";
+"settings.section.system" = "Система";
+"settings.section.options" = "Параметры";
+"settings.section.exploit" = "Эксплойт";
+"settings.section.about" = "О приложении";
+"settings.iosversion" = "Версия iOS";
+"settings.device" = "Устройство";
+"settings.persistence" = "Persistence (бета)";
+"settings.persistence.footer" = "Сохранять root-права после перезагрузки (требуется повторный эксплойт)";
+"settings.kernelstate" = "Состояние ядра";
+"settings.kernel.error" = "Ошибка";
+"settings.kernel.inactive" = "Не активен";
+"settings.kernel.krw" = "KRW готов";
+"settings.version" = "Версия";

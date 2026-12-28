@@ -1,5 +1,6 @@
 #import "AppsViewController.h"
 #import "Coordinator.h"
+#import "Localization.h"
 
 @interface AppsViewController ()
 @property (nonatomic, strong) NSArray<NSString *> *apps;
@@ -18,7 +19,7 @@
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.title = @"Ứng dụng";
+    self.title = TSLoc(@"apps.title");
     [self.tableView registerClass:[UITableViewCell class] forCellReuseIdentifier:@"cell"];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(reloadApps)
         name:CoordinatorStateChangedNotification object:nil];
@@ -38,7 +39,7 @@
     UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"cell" forIndexPath:indexPath];
 
     if (self.apps.count == 0) {
-        cell.textLabel.text = @"Chưa có ứng dụng nào";
+        cell.textLabel.text = TSLoc(@"apps.empty");
         cell.textLabel.textColor = [UIColor secondaryLabelColor];
         cell.textLabel.textAlignment = NSTextAlignmentCenter;
         cell.imageView.image = nil;

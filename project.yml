@@ -32,10 +32,18 @@ targets:
       # ANE HWX model plans, loaded from the bundle root by krw.m.
       - path: Vendored/terminus/resources
         buildPhase: resources
+      # Localizations (en/ru/uk), picked from the system language.
+      - path: Resources
+        buildPhase: resources
     info:
       path: Info.plist
       properties:
         CFBundleDisplayName: TrollStore Terminus
+        CFBundleDevelopmentRegion: en
+        CFBundleLocalizations:
+          - en
+          - ru
+          - uk
         LSRequiresIPhoneOS: true
         CFBundleDocumentTypes:
           - CFBundleTypeName: IPA Archive

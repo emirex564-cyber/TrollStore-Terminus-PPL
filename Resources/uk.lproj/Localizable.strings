@@ -1,0 +1,55 @@
+/* Tabs */
+"tab.install" = "Встановлення";
+"tab.apps" = "Програми";
+"tab.settings" = "Налаштування";
+
+/* Pipeline state */
+"state.idle" = "Готово";
+"state.exploiting" = "Запуск Terminus (ANE kernel exploit)…";
+"state.extracting" = "Аналіз IPA…";
+"state.trustcache" = "Перевірка Trust Cache…";
+"state.installing" = "Встановлення IPA…";
+"state.refreshing" = "Оновлення SpringBoard…";
+"state.success" = "Встановлено успішно!";
+"state.notsigned" = "Встановлено, але без permasign — монітор блокує trust cache. Програму буде завершено AMFI під час запуску.";
+"state.error_format" = "Помилка: %@";
+
+/* Pipeline errors */
+"error.unsupported_version" = "Версія iOS не підтримується (Terminus потребує 27.0–27.2.1)";
+"error.offsets" = "Зміщення ядра не визначено для цієї збірки iOS 27 — пристрій не підтримується або XPF завершився з помилкою. Безпечно перервано.";
+"error.unzip" = "Не вдалося розпакувати IPA";
+"error.noapp" = "У IPA не знайдено .app";
+"error.exploit" = "Kernel-експлойт Terminus завершився з помилкою";
+"error.sandbox" = "Втеча з пісочниці не вдалася";
+"error.platform" = "P_PLATFORM завершився з помилкою";
+"error.cdhash" = "Вилучення CDHash не вдалося";
+"error.install" = "Встановлення не вдалося";
+"error.springboard" = "Оновлення SpringBoard не вдалося";
+
+/* Install screen */
+"install.nofile" = "Файл не вибрано";
+"install.select" = "Вибрати файл IPA";
+"install.pickipa" = "Будь ласка, виберіть файл .ipa";
+"install.processing" = "Обробка…";
+"install.copyfail" = "Не вдалося скопіювати файл IPA";
+"install.cancelled" = "Вибір файлу скасовано";
+
+/* Apps screen */
+"apps.title" = "Програми";
+"apps.empty" = "Поки немає програм";
+
+/* Settings screen */
+"settings.title" = "Налаштування";
+"settings.section.system" = "Система";
+"settings.section.options" = "Параметри";
+"settings.section.exploit" = "Експлойт";
+"settings.section.about" = "Про програму";
+"settings.iosversion" = "Версія iOS";
+"settings.device" = "Пристрій";
+"settings.persistence" = "Persistence (бета)";
+"settings.persistence.footer" = "Зберігати root-права після перезавантаження (потрібен повторний експлойт)";
+"settings.kernelstate" = "Стан ядра";
+"settings.kernel.error" = "Помилка";
+"settings.kernel.inactive" = "Не активний";
+"settings.kernel.krw" = "KRW готовий";
+"settings.version" = "Версія";

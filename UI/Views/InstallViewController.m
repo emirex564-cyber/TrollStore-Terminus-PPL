@@ -1,6 +1,7 @@
 #import "InstallViewController.h"
 #import "Coordinator.h"
 #import "Logger.h"
+#import "Localization.h"
 
 @interface InstallViewController () <UIDocumentPickerDelegate>
 @property (nonatomic, strong) UIImageView *statusIcon;
@@ -43,7 +44,7 @@
 
     // File label
     self.fileLabel = [[UILabel alloc] init];
-    self.fileLabel.text = @"Chưa chọn file";
+    self.fileLabel.text = TSLoc(@"install.nofile");
     self.fileLabel.textColor = [UIColor secondaryLabelColor];
     self.fileLabel.textAlignment = NSTextAlignmentCenter;
     self.fileLabel.font = [UIFont systemFontOfSize:15];
@@ -59,7 +60,7 @@
 
     // Button
     self.selectButton = [UIButton buttonWithType:UIButtonTypeSystem];
-    [self.selectButton setTitle:@"Chọn file IPA" forState:UIControlStateNormal];
+    [self.selectButton setTitle:TSLoc(@"install.select") forState:UIControlStateNormal];
     self.selectButton.titleLabel.font = [UIFont systemFontOfSize:18 weight:UIFontWeightSemibold];
     self.selectButton.backgroundColor = [UIColor systemBlueColor];
     [self.selectButton setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
@@ -112,7 +113,7 @@
             self.statusIcon.image = [UIImage systemImageNamed:@"square.and.arrow.down.on.square"];
             self.statusIcon.tintColor = [UIColor secondaryLabelColor];
             self.statusLabel.textColor = [UIColor labelColor];
-            self.fileLabel.text = @"Chưa chọn file";
+            self.fileLabel.text = TSLoc(@"install.nofile");
             [self.spinner stopAnimating];
             self.selectButton.enabled = YES;
             self.selectButton.backgroundColor = [UIColor systemBlueColor];
@@ -159,13 +160,13 @@
 
     // Verify .ipa extension — picker is .item so we check ourselves
     if (![fileURL.pathExtension.lowercaseString isEqualToString:@"ipa"]) {
-        self.statusLabel.text = @"Vui lòng chọn file .ipa";
+        self.statusLabel.text = TSLoc(@"install.pickipa");
         return;
     }
 
     LOG_INFO("User picked file: %s", fileURL.lastPathComponent.UTF8String);
     self.fileLabel.text = fileURL.lastPathComponent;
-    self.statusLabel.text = @"Đang xử lý...";
+    self.statusLabel.text = TSLoc(@"install.processing");
     [self.spinner startAnimating];
 
     // Security-scoped resource handling
@@ -188,7 +189,7 @@
     } else {
         LOG_ERROR("Copy to sandbox failed: %s", copyError.localizedDescription.UTF8String);
         // Cannot use original URL after stopAccessing — fail instead of causing undefined behavior
-        self.statusLabel.text = @"Không thể copy file IPA";
+        self.statusLabel.text = TSLoc(@"install.copyfail");
         [self.spinner stopAnimating];
         self.selectButton.enabled = YES;
         self.selectButton.backgroundColor = [UIColor systemBlueColor];
@@ -197,7 +198,7 @@
 
 - (void)documentPickerWasCancelled:(UIDocumentPickerViewController *)controller {
     LOG_INFO("User cancelled file picker");
-    self.statusLabel.text = @"Đã hủy chọn file";
+    self.statusLabel.text = TSLoc(@"install.cancelled");
 }
 
 @end
