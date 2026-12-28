@@ -9,6 +9,7 @@
 @property (nonatomic, strong) UILabel *fileLabel;
 @property (nonatomic, strong) UIActivityIndicatorView *spinner;
 @property (nonatomic, strong) UIButton *selectButton;
+@property (nonatomic, strong) UIButton *activateButton;
 @end
 
 @implementation InstallViewController
@@ -70,6 +71,18 @@
     self.selectButton.translatesAutoresizingMaskIntoConstraints = NO;
     [self.view addSubview:self.selectButton];
 
+    // Activate-kernel button — runs Terminus on demand, no IPA required.
+    self.activateButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    [self.activateButton setTitle:TSLoc(@"install.activate") forState:UIControlStateNormal];
+    self.activateButton.titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightMedium];
+    self.activateButton.backgroundColor = [UIColor secondarySystemFillColor];
+    [self.activateButton setTitleColor:[UIColor labelColor] forState:UIControlStateNormal];
+    self.activateButton.layer.cornerRadius = 12;
+    self.activateButton.clipsToBounds = YES;
+    [self.activateButton addTarget:self action:@selector(activateTapped) forControlEvents:UIControlEventTouchUpInside];
+    self.activateButton.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:self.activateButton];
+
     // Auto Layout
     [NSLayoutConstraint activateConstraints:@[
         [self.statusIcon.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
@@ -92,6 +105,11 @@
         [self.selectButton.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:20],
         [self.selectButton.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-20],
         [self.selectButton.heightAnchor constraintEqualToConstant:50],
+
+        [self.activateButton.bottomAnchor constraintEqualToAnchor:self.selectButton.topAnchor constant:-12],
+        [self.activateButton.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:20],
+        [self.activateButton.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-20],
+        [self.activateButton.heightAnchor constraintEqualToConstant:50],
     ]];
 }
 
@@ -104,9 +122,16 @@
     [self presentViewController:picker animated:YES completion:nil];
 }
 
+- (void)activateTapped {
+    LOG_INFO("User tapped 'Activate kernel'");
+    [[Coordinator shared] activateKernel];
+}
+
 - (void)stateChanged {
     Coordinator *c = [Coordinator shared];
     self.statusLabel.text = c.stateText;
+    self.activateButton.enabled = !c.isProcessing;
+    self.activateButton.alpha = c.isProcessing ? 0.5 : 1.0;
 
     switch (c.state) {
         case AppStateIdle:
@@ -114,6 +139,14 @@
             self.statusIcon.tintColor = [UIColor secondaryLabelColor];
             self.statusLabel.textColor = [UIColor labelColor];
             self.fileLabel.text = TSLoc(@"install.nofile");
+            [self.spinner stopAnimating];
+            self.selectButton.enabled = YES;
+            self.selectButton.backgroundColor = [UIColor systemBlueColor];
+            break;
+        case AppStateKernelReady:
+            self.statusIcon.image = [UIImage systemImageNamed:@"bolt.shield.fill"];
+            self.statusIcon.tintColor = [UIColor systemGreenColor];
+            self.statusLabel.textColor = [UIColor labelColor];
             [self.spinner stopAnimating];
             self.selectButton.enabled = YES;
             self.selectButton.backgroundColor = [UIColor systemBlueColor];

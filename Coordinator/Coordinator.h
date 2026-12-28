@@ -2,6 +2,8 @@
 
 typedef NS_ENUM(NSInteger, AppState) {
     AppStateIdle,
+    // Terminus KRW established on demand (no IPA installed yet).
+    AppStateKernelReady,
     AppStateExploiting,
     AppStateExtractingCDHash,
     AppStateInjectingTrustCache,
@@ -27,5 +29,6 @@ extern NSNotificationName const CoordinatorStateChangedNotification;
 - (NSString *)stateText;
 - (NSArray<NSString *> *)installedApps;
 - (void)addInstalledApp:(NSString *)appName;
+- (void)activateKernel;
 - (void)startPipelineWithIPAPath:(NSURL *)ipaPath;
 @end

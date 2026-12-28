@@ -5,6 +5,7 @@
 
 /* Pipeline state */
 "state.idle" = "Ready";
+"state.kernelready" = "Kernel active — ready to install";
 "state.exploiting" = "Running Terminus (ANE kernel exploit)…";
 "state.extracting" = "Analyzing IPA…";
 "state.trustcache" = "Checking Trust Cache…";
@@ -29,6 +30,7 @@
 /* Install screen */
 "install.nofile" = "No file selected";
 "install.select" = "Select IPA file";
+"install.activate" = "Activate kernel";
 "install.pickipa" = "Please select a .ipa file";
 "install.processing" = "Processing…";
 "install.copyfail" = "Could not copy the IPA file";

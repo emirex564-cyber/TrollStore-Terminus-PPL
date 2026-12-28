@@ -66,6 +66,7 @@ NSNotificationName const CoordinatorStateChangedNotification = @"CoordinatorStat
 - (BOOL)isProcessing {
     switch (self.state) {
         case AppStateIdle:
+        case AppStateKernelReady:
         case AppStateSuccess:
         case AppStateInstalledNotSigned:
         case AppStateError:
@@ -82,6 +83,7 @@ NSNotificationName const CoordinatorStateChangedNotification = @"CoordinatorStat
 - (NSString *)stateText {
     switch (self.state) {
         case AppStateIdle: return TSLoc(@"state.idle");
+        case AppStateKernelReady: return TSLoc(@"state.kernelready");
         case AppStateExploiting: return TSLoc(@"state.exploiting");
         case AppStateExtractingCDHash: return TSLoc(@"state.extracting");
         case AppStateInjectingTrustCache: return TSLoc(@"state.trustcache");
@@ -98,6 +100,47 @@ NSNotificationName const CoordinatorStateChangedNotification = @"CoordinatorStat
     _state = state;
     dispatch_async(dispatch_get_main_queue(), ^{
         [[NSNotificationCenter defaultCenter] postNotificationName:CoordinatorStateChangedNotification object:self];
+    });
+}
+
+- (void)activateKernel {
+    if ([self isProcessing]) {
+        LOG_WARN("Pipeline already running — ignoring activate request");
+        return;
+    }
+    if (ds_is_ready()) {
+        dispatch_async(dispatch_get_main_queue(), ^{ self.state = AppStateKernelReady; });
+        return;
+    }
+    if (!SYSTEM_VERSION_GREATER_THAN_OR_EQUAL_TO(@"27.0") ||
+        SYSTEM_VERSION_GREATER_THAN_OR_EQUAL_TO(@"27.3")) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            self.logMessage = TSLoc(@"error.unsupported_version");
+            self.state = AppStateError;
+        });
+        return;
+    }
+    offsets_init();
+    if (!offsetsAreValid()) {
+        LOG_ERROR("Kernel offsets not resolved — aborting activate");
+        dispatch_async(dispatch_get_main_queue(), ^{
+            self.logMessage = TSLoc(@"error.offsets");
+            self.state = AppStateError;
+        });
+        return;
+    }
+#ifndef __clang_analyzer__
+    init_offsets();
+#endif
+    dispatch_async(self.pipelineQueue, ^{
+        dispatch_async(dispatch_get_main_queue(), ^{ self.state = AppStateExploiting; });
+        NSError *err = nil;
+        if (![TerminusExploit runWithError:&err]) {
+            [self failWithMessage:err.localizedDescription ?: TSLoc(@"error.exploit")];
+            return;
+        }
+        LOG_INFO("Kernel activated on demand — KRW ready");
+        dispatch_async(dispatch_get_main_queue(), ^{ self.state = AppStateKernelReady; });
     });
 }
 

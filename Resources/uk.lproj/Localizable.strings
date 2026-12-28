@@ -5,6 +5,7 @@
 
 /* Pipeline state */
 "state.idle" = "Готово";
+"state.kernelready" = "Ядро активне — готово до встановлення";
 "state.exploiting" = "Запуск Terminus (ANE kernel exploit)…";
 "state.extracting" = "Аналіз IPA…";
 "state.trustcache" = "Перевірка Trust Cache…";
@@ -29,6 +30,7 @@
 /* Install screen */
 "install.nofile" = "Файл не вибрано";
 "install.select" = "Вибрати файл IPA";
+"install.activate" = "Активувати ядро";
 "install.pickipa" = "Будь ласка, виберіть файл .ipa";
 "install.processing" = "Обробка…";
 "install.copyfail" = "Не вдалося скопіювати файл IPA";
