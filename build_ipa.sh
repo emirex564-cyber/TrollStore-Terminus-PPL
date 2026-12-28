@@ -58,12 +58,28 @@ xcodebuild \
   CODE_SIGNING_ALLOWED=NO \
   clean build
 
-# 4. Package an unsigned IPA (Payload/App.app).
+# 4. Fakesign the bundle (adhoc) so the executable and every embedded dylib
+#    carry a valid signature. CODE_SIGNING_ALLOWED=NO leaves the main binary
+#    unsigned, which AMFI/dyld kills on launch (instant crash, no UI). TrollStore
+#    re-signs with its own entitlements at install; adhoc here makes the IPA
+#    launchable on jailbroken devices and keeps nested code loadable.
 APP="$DERIVED/Build/Products/$CONFIG-iphoneos/$SCHEME.app"
 if [[ ! -d "$APP" ]]; then
   echo "!! built app not found at $APP" >&2
   exit 1
 fi
+echo "==> Fakesigning bundle with ldid"
+"$LDID" -S "$APP/$SCHEME"
+if [[ -d "$APP/Frameworks" ]]; then
+  find "$APP/Frameworks" -type f -name '*.dylib' -exec "$LDID" -S {} \;
+  for fw in "$APP/Frameworks"/*.framework; do
+    [[ -d "$fw" ]] || continue
+    name="$(basename "$fw" .framework)"
+    [[ -f "$fw/$name" ]] && "$LDID" -S "$fw/$name"
+  done
+fi
+
+# 5. Package the IPA (Payload/App.app).
 mkdir -p "$ARTIFACTS"
 STAGE="$(mktemp -d)/Payload"
 mkdir -p "$STAGE"
