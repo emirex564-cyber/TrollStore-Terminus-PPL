@@ -6,8 +6,15 @@ BOOL KRWIsCanonicalKernelAddress(uint64_t address) {
     // Kernel logical tags occupy bits 59:56. Normalize only those four bits
     // for validation. The carrier still receives the original tagged address.
     uint64_t normalized = address | 0x0f00000000000000ULL;
-    return (normalized & 0xffff800000000000ULL) ==
-        0xffff800000000000ULL;
+    if ((normalized & 0xffff800000000000ULL) != 0xffff800000000000ULL) {
+        return NO;
+    }
+    // The canonical high half also contains an unmapped hole above the kernel
+    // VM region (VM_MAX_KERNEL_ADDRESS). copy_validate_kernel_addr panics on
+    // those (e.g. 0xffffffff00001800), so reject anything past the ceiling
+    // before it can reach copyio. This only ever refuses a copy, never issues
+    // one: a too-tight ceiling fails the read gracefully, it cannot panic.
+    return normalized <= 0xfffffffbffffffffULL;
 }
 
 NSString *KRWHex64(uint64_t value) {
