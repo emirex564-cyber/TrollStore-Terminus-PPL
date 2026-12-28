@@ -26,7 +26,7 @@ jobs:
     #   repo Settings -> Actions -> Runners -> New self-hosted runner (macOS)
     #   ./config.sh --url https://github.com/Ezvxxx/TrollStore-Terminus \
     #     --token <RUNNER_TOKEN> --labels xcode-27
-    # Only push-to-main / schedule / dispatch trigger this (no pull_request),
+    ## Only push-to-main / schedule / dispatch trigger this (no pull_request),
     # so untrusted fork PRs never execute on your machine.
     runs-on: xcode-27
     timeout-minutes: 40
