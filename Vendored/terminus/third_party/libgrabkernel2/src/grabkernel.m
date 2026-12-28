@@ -11,7 +11,7 @@
 #include <string.h>
 #include <sys/sysctl.h>
 #include "appledb.h"
-#include "utils.h"
+#include "grabkernel_utils.h"
 
 static bool ensureWritableDirectory(NSString *dir) {
     if (dir.length == 0) {

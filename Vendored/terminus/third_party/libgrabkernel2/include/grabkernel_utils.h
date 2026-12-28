@@ -1,5 +1,5 @@
-#ifndef utils_h
-#define utils_h
+#ifndef libgrabkernel2_utils_h
+#define libgrabkernel2_utils_h
 
 #include <Foundation/Foundation.h>
 #include <stdio.h>
@@ -27,5 +27,5 @@ NSString *getBuild(void);
 NSString *getModelIdentifier(void);
 NSString *getBoardconfig(void);
 
-#endif /* utils_h */
+#endif /* libgrabkernel2_utils_h */
 
