@@ -23,7 +23,7 @@ jobs:
     # GitHub-hosted macOS runner. Terminus needs the iPhoneOS27 SDK, so we
     # explicitly select Xcode 27 below. If the hosted image does not ship
     # Xcode 27 yet, the "Select Xcode 27" step fails loudly rather than
-    # silently building against the wrong SDK.
+    ## silently building against the wrong SDK.
     runs-on: macos-latest
     timeout-minutes: 40
 
