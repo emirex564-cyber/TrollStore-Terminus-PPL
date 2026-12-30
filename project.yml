@@ -116,6 +116,7 @@ targets:
           - "$(SRCROOT)/Vendored/terminus/third_party/libgrabkernel2/include"
           - "$(SRCROOT)/Vendored/terminus/third_party/partial/include"
           - "$(SRCROOT)/Vendored/darksword"
+          - "$(SRCROOT)/Vendored/momentarius"
           - "$(SRCROOT)/Vendored/pe"
           - "$(SRCROOT)/Vendored/TaskRop"
           - "$(SRCROOT)/Vendored/lib"
