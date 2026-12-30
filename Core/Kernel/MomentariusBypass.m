@@ -2,7 +2,6 @@
 #import "Logger.h"
 #import "darksword.h"
 #import "offsets.h"
-#import "utils.h"
 #import "krw.h"
 #import "xpf.h"
 #import "jb_compat.h"

@@ -2,7 +2,6 @@
 #import <Foundation/Foundation.h>
 #import <IOSurface/IOSurfaceRef.h>
 #import <mach/mach.h>
-#import "utils.h"
 
 /* The few IOSurface / IOMemoryDescriptor offsets momentarius needs to make an
  * IOSurface back a chosen physical address range. Values are the iOS 17.4+ /

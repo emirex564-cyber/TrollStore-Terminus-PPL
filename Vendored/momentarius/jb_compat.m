@@ -2,7 +2,6 @@
 #include "krw.h"
 #include "darksword.h"
 #include "offsets.h"
-#include "utils.h"
 #include "xpaci.h"
 #include <errno.h>
 
