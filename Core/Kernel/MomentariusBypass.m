@@ -82,10 +82,13 @@ static BOOL TTCaptureBootConstants(void) {
         return NO;
     }
 
-    uint64_t cpuTTEP = ds_kread64(cpuTtepSym);
-    uint64_t virtBase = ds_kread64(virtBaseSym);
-    uint64_t physBase = ds_kread64(physBaseSym);
-    uint64_t physSize = ds_kread64(physSizeSym);
+    // XPF reports unslid kernelcache addresses; add the KASLR slide for the
+    // live kernel (same convention as offsets.c: runtime = slide + xpf value).
+    uint64_t slide = ds_get_kernel_slide();
+    uint64_t cpuTTEP = ds_kread64(cpuTtepSym + slide);
+    uint64_t virtBase = ds_kread64(virtBaseSym + slide);
+    uint64_t physBase = ds_kread64(physBaseSym + slide);
+    uint64_t physSize = ds_kread64(physSizeSym + slide);
     if (!cpuTTEP || !virtBase || !physBase || !physSize) {
         LOG_ERROR("momentarius: boot constants invalid (cpuTTEP=%llx virtBase=%llx physBase=%llx physSize=%llx)",
                   cpuTTEP, virtBase, physBase, physSize);
@@ -97,7 +100,7 @@ static BOOL TTCaptureBootConstants(void) {
     gBoot.virtBase = virtBase;
     gBoot.cpuTTEP = cpuTTEP;
     gBoot.pointerMask = ptrMask ? ptrMask : pac_mask;
-    gBoot.ptovTable = ptovSym;
+    gBoot.ptovTable = ptovSym ? (ptovSym + slide) : 0;
     gBootVmMapPmapOffset = (uint32_t)vmMapPmap;
     gBoot.ready = YES;
 
@@ -108,7 +111,11 @@ static BOOL TTCaptureBootConstants(void) {
     LOG_INFO("momentarius boot: physBase=%llx physSize=%llx virtBase=%llx cpuTTEP=%llx pointerMask=%llx",
              physBase, physSize, virtBase, cpuTTEP, gBoot.pointerMask);
     LOG_INFO("momentarius translation: kernel_base=%llx -> pa=%llx", kb, kbpa);
-    return kbpa != 0;
+    if (kbpa == 0) {
+        gBoot.ready = NO;
+        return NO;
+    }
+    return YES;
 }
 
 BOOL MomentariusBypassEnsure(NSError **error) {
