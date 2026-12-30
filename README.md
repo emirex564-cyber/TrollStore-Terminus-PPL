@@ -19,9 +19,14 @@ IPA launches as a permasigned app.
 
 - Release: <https://github.com/emirex564-cyber/TrollStore-Terminus-PPL/releases/tag/ios27-ppl-momentarius>
 - IPA: <https://github.com/emirex564-cyber/TrollStore-Terminus-PPL/releases/download/ios27-ppl-momentarius/TrollStoreTerminus.ipa>
-- Size: 3,825,238 bytes · SHA-256: `c3b47e732468e40cc762cfd1fe4af18799437e9b7d7baefb9cd7df51f75c6c8b`
+- Size: 868,188 bytes · SHA-256: `bac8a1e3b87aaf302c2a705294a5be43efa7ede162014e8c6a3e6542226244db`
 
 Sign with LCSign / eSign, install, open the app, pick an IPA, and install it.
+
+The cloud-built IPA is packaged eSign-safe: explicit directory entries, no extra
+fields, clean Unix modes (no setgid), 150 entries, binary `Info.plist`, app
+icons and `PkgInfo`. Only the A13 offset profiles (iPhone 12,x / iPad 12,x,
+iPhone 11 `iPhone12,1` included) are bundled to keep the archive small.
 
 ## What this fork changes
 
