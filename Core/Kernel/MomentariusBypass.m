@@ -6,6 +6,7 @@
 #import "xpf.h"
 #import "jb_compat.h"
 #import "momentarius.h"
+#import "libgrabkernel2.h"
 
 #import <sys/sysctl.h>
 #import <UIKit/UIKit.h>
@@ -38,14 +39,43 @@ static NSString *TTKernelcachePath(void) {
     NSString *docs = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
     return [docs stringByAppendingPathComponent:@"kernelcache"];
 }
+static BOOL gKernelcachePrepared = NO;
+
+// Pure userland pre-fetch: downloads kernelcache + sptm.im4p + txm.im4p into
+// Documents. Safe to call BEFORE the kernel exploit (no kernel state touched),
+// so the long network phase never runs with the exploit armed, and a screen
+// lock / suspension during the download cannot leave the kernel mid-state.
+BOOL MomentariusBypassPrepareKernelcache(void) {
+    if (gKernelcachePrepared) return YES;
+    NSString *kc = TTKernelcachePath();
+    NSFileManager *fm = [NSFileManager defaultManager];
+    if ([fm fileExistsAtPath:kc]) {
+        gKernelcachePrepared = YES;
+        return YES;
+    }
+    if (!MomentariusBypassSupported()) return NO;
+
+    LOG_INFO("momentarius: pre-fetching kernelcache + SPTM/TXM (userland)");
+    NSString *docs = kc.stringByDeletingLastPathComponent;
+    BOOL got = grab_images(docs);
+    if (!got || ![fm fileExistsAtPath:kc]) {
+        LOG_ERROR("momentarius: kernelcache pre-fetch failed (grab_images => %d)", got);
+        return NO;
+    }
+    NSNumber *size = nil;
+    [[NSURL fileURLWithPath:kc] getResourceValue:&size forKey:NSURLFileSizeKey error:nil];
+    LOG_INFO("momentarius: kernelcache ready (%llu bytes)", size.unsignedLongLongValue);
+    gKernelcachePrepared = YES;
+    return YES;
+}
 
 static BOOL TTEnsureKernelcache(void) {
     NSString *kc = TTKernelcachePath();
     if ([[NSFileManager defaultManager] fileExistsAtPath:kc]) return YES;
-
-    LOG_INFO("momentarius: downloading kernelcache for XPF / boot constants");
-    dlkcache();   // grab_images + resolvekernoffsets (stops XPF again)
-    return [[NSFileManager defaultManager] fileExistsAtPath:kc];
+    // Fallback when the pre-exploit pre-fetch was skipped or failed.
+    LOG_INFO("momentarius: kernelcache missing — downloading now (exploit armed)");
+    return MomentariusBypassPrepareKernelcache() &&
+           [[NSFileManager defaultManager] fileExistsAtPath:kc];
 }
 
 static BOOL TTEnsureXPF(void) {
@@ -92,6 +122,15 @@ static BOOL TTCaptureBootConstants(void) {
     if (!cpuTTEP || !virtBase || !physBase || !physSize) {
         LOG_ERROR("momentarius: boot constants invalid (cpuTTEP=%llx virtBase=%llx physBase=%llx physSize=%llx)",
                   cpuTTEP, virtBase, physBase, physSize);
+        return NO;
+    }
+    // Fail closed on anything that would make momentarius walk a wrong page
+    // table: cpu_ttep must be a physical address inside RAM, and the slide
+    // must be page aligned.
+    if ((slide & 0x3FFFULL) != 0 || (cpuTTEP >> 60) != 0 ||
+        cpuTTEP < physBase || (cpuTTEP - physBase) >= physSize) {
+        LOG_ERROR("momentarius: sanity check failed (slide=%llx cpuTTEP=%llx physBase=%llx physSize=%llx)",
+                  slide, cpuTTEP, physBase, physSize);
         return NO;
     }
 

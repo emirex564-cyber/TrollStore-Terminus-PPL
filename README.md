@@ -19,7 +19,7 @@ IPA launches as a permasigned app.
 
 - Release: <https://github.com/emirex564-cyber/TrollStore-Terminus-PPL/releases/tag/ios27-ppl-momentarius>
 - IPA: <https://github.com/emirex564-cyber/TrollStore-Terminus-PPL/releases/download/ios27-ppl-momentarius/TrollStoreTerminus.ipa>
-- Size: 779,636 bytes · SHA-256: `a4ee7cce60e2db5d4d237ab3e0474f9f25ce68992d92ec8e22f081e0e229cea1` (v1.0.3, build 4)
+- Size: 780,427 bytes · SHA-256: `705d4408b4d3718f4ce98fb831abef0ac08255877dbafcc7fc4da0d147e936b5` (v1.0.4, build 5)
 
 Sign with LCSign / eSign, install, open the app, pick an IPA, and install it.
 
@@ -27,6 +27,14 @@ v1.0.3 rebuilds the app and `libxpf.dylib` as thin **arm64** (the arm64e
 slice produced by the cross toolchain was old-ABI and iOS 27 killed it on
 launch), links with dead-strip (no unused imports), and adds
 `CFBundleSupportedPlatforms` to `Info.plist`.
+
+v1.0.4 fixes the phone rebooting during the ANE exploit run:
+
+- **Screen stays awake for the whole run.** `UIApplication.idleTimerDisabled` is set while the pipeline is in a processing state (cleared when it ends), plus a background-task assertion for the run. A first run downloads the kernelcache, waits for the KASLR disclosure and runs the momentarius PTE wait (minutes); the default auto-lock suspended the app with the ANE/GPU state armed. Dopamine does the same (`idleTimerDisabled = YES`).
+- **Kernelcache downloaded BEFORE the exploit.** `MomentariusBypassPrepareKernelcache()` runs right after the IPA is unpacked (userland only: network + disk), so the slow download never happens while the kernel is modified. The old flow called `dlkcache()` inside the PPL bypass step, after Terminus was armed.
+- **Single XPF parse.** The bypass no longer goes through `resolvekernoffsets()` (XPF start -> full dictionary -> stop) only to start XPF again: it starts XPF once with the cached kernelcache and resolves only the 7 boot items. Less memory and time in the armed window.
+- **Boot-constant sanity gate.** Before momentarius runs, `cpu_ttep` must be a physical address inside `[gPhysBase, gPhysBase+gPhysSize)` and the KASLR slide page-aligned; otherwise the bypass is skipped (install continues as InstalledNotSigned) instead of walking a wrong page table.
+- **Full trace in the log file.** stdout/stderr are dup2'ed into `Documents/TrollStoreLog_*.txt`, so XPF patchfinder printf, kaslr_slide and momentarius `debug_log` land in the same file as the `STEP:` milestones (exploit / PPL bypass / sandbox / P_PLATFORM / trust cache / install). After a panic the last line of that file shows exactly where it died.
 
 The cloud-built IPA is packaged eSign-safe: explicit directory entries, no extra
 fields, clean Unix modes (no setgid), 150 entries, binary `Info.plist`, app

@@ -16,6 +16,11 @@ NS_ASSUME_NONNULL_BEGIN
 // (iPhone12,3/12,5 on 24B119, or iPhone12,1/12,3/12,5 on 24B156).
 BOOL MomentariusBypassSupported(void);
 
+// Pre-fetches the kernelcache + SPTM/TXM images into Documents (pure userland,
+// network + disk). Call it before the kernel exploit so the download never
+// runs with the exploit armed. Safe to call repeatedly.
+BOOL MomentariusBypassPrepareKernelcache(void);
+
 // Ensures the kernelcache/XPF boot constants are available and runs the
 // momentarius PPL bypass once. Safe to call repeatedly; never fatal.
 BOOL MomentariusBypassEnsure(NSError * _Nullable * _Nullable error);

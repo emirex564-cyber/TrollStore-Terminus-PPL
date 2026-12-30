@@ -48,8 +48,8 @@ targets:
       properties:
         CFBundleDisplayName: TrollStore Terminus
         CFBundleDevelopmentRegion: en
-        CFBundleShortVersionString: 1.0.3
-        CFBundleVersion: "4"
+        CFBundleShortVersionString: 1.0.4
+        CFBundleVersion: "5"
         MinimumOSVersion: "27.0"
         UIDeviceFamily: [1, 2]
         UIRequiredDeviceCapabilities: [arm64]

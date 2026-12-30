@@ -93,7 +93,7 @@
         }
     } else if (indexPath.section == 3) {
         cell.textLabel.text = TSLoc(@"settings.version");
-        cell.detailTextLabel.text = @"1.0.0 (Terminus)";
+        cell.detailTextLabel.text = @"1.0.4 (Terminus)";
     }
 
     return cell;

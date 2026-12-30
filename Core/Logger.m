@@ -3,6 +3,7 @@
 #include <pthread.h>
 #include <stdarg.h>
 #include <string.h>
+#include <unistd.h>
 
 static FILE *logFile = NULL;
 static pthread_mutex_t logMutex = PTHREAD_MUTEX_INITIALIZER;
@@ -22,11 +23,19 @@ static void log_init_once(void) {
 
     logFile = fopen([logPath UTF8String], "w");
     if (logFile) {
+        setvbuf(logFile, NULL, _IONBF, 0);
         fprintf(logFile, "=== TrollStore Terminus Log ===\n");
         fprintf(logFile, "Device: %s\n", [[[UIDevice currentDevice] model] UTF8String]);
         fprintf(logFile, "iOS: %s\n", [[[UIDevice currentDevice] systemVersion] UTF8String]);
         fprintf(logFile, "===============================\n");
         fflush(logFile);
+        // Route the C-level diagnostics (XPF patchfinder printf, kaslr_slide,
+        // momentarius debug_log on stderr) into the same file. A kernel panic
+        // leaves the file on disk with the exact last line executed.
+        dup2(fileno(logFile), STDERR_FILENO);
+        dup2(fileno(logFile), STDOUT_FILENO);
+        setvbuf(stdout, NULL, _IONBF, 0);
+        setvbuf(stderr, NULL, _IONBF, 0);
     }
 
     logFormatter = [[NSDateFormatter alloc] init];
