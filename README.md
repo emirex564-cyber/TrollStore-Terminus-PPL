@@ -19,9 +19,14 @@ IPA launches as a permasigned app.
 
 - Release: <https://github.com/emirex564-cyber/TrollStore-Terminus-PPL/releases/tag/ios27-ppl-momentarius>
 - IPA: <https://github.com/emirex564-cyber/TrollStore-Terminus-PPL/releases/download/ios27-ppl-momentarius/TrollStoreTerminus.ipa>
-- Size: 868,188 bytes · SHA-256: `bac8a1e3b87aaf302c2a705294a5be43efa7ede162014e8c6a3e6542226244db`
+- Size: 779,636 bytes · SHA-256: `a4ee7cce60e2db5d4d237ab3e0474f9f25ce68992d92ec8e22f081e0e229cea1` (v1.0.3, build 4)
 
 Sign with LCSign / eSign, install, open the app, pick an IPA, and install it.
+
+v1.0.3 rebuilds the app and `libxpf.dylib` as thin **arm64** (the arm64e
+slice produced by the cross toolchain was old-ABI and iOS 27 killed it on
+launch), links with dead-strip (no unused imports), and adds
+`CFBundleSupportedPlatforms` to `Info.plist`.
 
 The cloud-built IPA is packaged eSign-safe: explicit directory entries, no extra
 fields, clean Unix modes (no setgid), 150 entries, binary `Info.plist`, app
