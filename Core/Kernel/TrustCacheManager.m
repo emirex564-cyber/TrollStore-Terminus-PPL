@@ -1,6 +1,7 @@
 #import "TrustCacheManager.h"
 #import "TerminusCompat.h"
 #import "CodeSignMonitor.h"
+#import "MomentariusBypass.h"
 #import "darksword.h"
 #import "choma_helpers.h"
 #import "choma_trustcache.h"
@@ -20,12 +21,39 @@
         return NO;
     }
 
-    // Terminus gives kernel read/write only. On PPL and SPTM/TXM hardware the
-    // trust cache is monitor-owned and never mapped writable to the kernel, so
-    // the write below would fault and can panic the device. Refuse it here and
-    // report the exact blocker instead of attempting it.
     CodeSignMonitorKind monitor = CodeSignMonitorDetect();
-    if (CodeSignMonitorBlocksTrustCacheInjection(monitor)) {
+    BOOL ppLWrite = NO;
+    if (monitor == CodeSignMonitorPPL) {
+        // A12-A14: the trust cache lives in pmap_cs pages. The momentarius PPL
+        // bypass turns the kernel write into a physical write through a window
+        // PTE, which can reach those pages. Make sure the bypass is running
+        // before touching the trust cache memory.
+        if (!MomentariusBypassIsActive()) {
+            NSError *bypassError = nil;
+            if (!MomentariusBypassEnsure(&bypassError)) {
+                NSString *msg = [NSString stringWithFormat:
+                    @"Trust-cache injection blocked by %@. The momentarius PPL "
+                    @"bypass is not active (%@); the bundle is installed but will "
+                    @"be killed by AMFI at launch.",
+                    CodeSignMonitorDescribe(monitor),
+                    bypassError.localizedDescription ?: @"unknown error"];
+                LOG_ERROR("%s", msg.UTF8String);
+                if (error) *error = [NSError errorWithDomain:@"TC" code:-3
+                    userInfo:@{NSLocalizedDescriptionKey : msg}];
+                return NO;
+            }
+        }
+        ppLWrite = MomentariusBypassIsActive();
+        if (!ppLWrite) {
+            NSString *msg = @"Trust-cache injection blocked by PPL: momentarius PPL write primitive unavailable";
+            LOG_ERROR("%s", msg.UTF8String);
+            if (error) *error = [NSError errorWithDomain:@"TC" code:-3
+                userInfo:@{NSLocalizedDescriptionKey : msg}];
+            return NO;
+        }
+        LOG_INFO("Trust-cache injection via momentarius PPL physical write");
+    } else if (CodeSignMonitorBlocksTrustCacheInjection(monitor)) {
+        // SPTM/TXM: TXM owns the trust caches, no bypass in this port.
         NSString *msg = [NSString stringWithFormat:
             @"Trust-cache injection blocked by %@. Terminus provides kernel r/w "
             @"without a monitor bypass, so an unsigned IPA cannot be permasigned "
@@ -89,9 +117,33 @@
         }
     }
 
-    ds_kwritebuf(newEntryOff, cdhash.bytes, 20);
-    ds_kwrite32(tcAddr + 20, count + 1);
-    LOG_INFO("Trust cache injected — new entry count: %u", count + 1);
+    if (ppLWrite) {
+        if (!MomentariusBypassWriteKernelVA(newEntryOff, cdhash.bytes, 20)) {
+            if (error) *error = [NSError errorWithDomain:@"TC" code:-9
+                userInfo:@{NSLocalizedDescriptionKey : @"PPL write of trust-cache entry failed"}];
+            return NO;
+        }
+        uint32_t newCount = count + 1;
+        if (!MomentariusBypassWriteKernelVA(tcAddr + 20, &newCount, sizeof(newCount))) {
+            if (error) *error = [NSError errorWithDomain:@"TC" code:-9
+                userInfo:@{NSLocalizedDescriptionKey : @"PPL write of trust-cache count failed"}];
+            return NO;
+        }
+    } else {
+        ds_kwritebuf(newEntryOff, cdhash.bytes, 20);
+        ds_kwrite32(tcAddr + 20, count + 1);
+    }
+    uint32_t verifyCount = ds_kread32(tcAddr + 20);
+    if (verifyCount != count + 1) {
+        NSString *msg = [NSString stringWithFormat:
+            @"Trust cache write did not stick (count %u, expected %u)", verifyCount, count + 1];
+        LOG_ERROR("%s", msg.UTF8String);
+        if (error) *error = [NSError errorWithDomain:@"TC" code:-10
+            userInfo:@{NSLocalizedDescriptionKey : msg}];
+        return NO;
+    }
+    LOG_INFO("Trust cache injected — new entry count: %u%s", count + 1,
+             ppLWrite ? " (via PPL bypass)" : "");
     return YES;
 }
 

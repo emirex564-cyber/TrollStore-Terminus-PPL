@@ -8,6 +8,13 @@ plane-ID out-of-bounds exploit that yields kernel read/write on **iOS 27.0 –
 27.2.1** (fixed in 27.3). It is a kernel r/w primitive, **not** a jailbreak, and
 it does **not** bypass SPTM / PPL / TXM.
 
+This repo adds the **momentarius PPL bypass** from
+[`EliasGabr/Dopamine-iPhone11`](https://github.com/EliasGabr/Dopamine-iPhone11)
+to the post-exploit pipeline. On A12/A13 (PPL) devices — iPhone 11 included —
+that turns Terminus' kernel r/w into a physical write primitive that can reach
+the `pmap_cs` trust cache, so CDHash injection actually works and the installed
+IPA launches as a permasigned app.
+
 ## What this fork changes
 
 - `Core/Kernel/TerminusCompat.m` — a `ds_*` compatibility shim that implements
@@ -19,40 +26,62 @@ it does **not** bypass SPTM / PPL / TXM.
   socket carrier down cleanly on app terminate.
 - `Core/Kernel/CodeSignMonitor.m` — detects PPL vs SPTM/TXM from the kernelcache
   (XPF `gXPF.sptm/txm/kernelPPLTextSection`), with a CPU-family fallback.
-- `Core/Kernel/TrustCacheManager.m` — **refuses** trust-cache injection when a
-  code-signing monitor is present (see the limit below) instead of writing into
+- `Core/Kernel/MomentariusBypass.{h,m}` — bootstraps the momentarius PPL
+  bypass: resolves the kernelcache boot constants via XPF (`cpu_ttep`,
+  `gPhysBase/gPhysSize/gVirtBase`, `ptov_table`, `pointer_mask`, `vm_map.pmap`),
+  runs `momentarius_bypass_init()`, and exposes `MomentariusBypassWriteKernelVA()`
+  (page-split VA→PA through the kernel TTEP tables).
+- `Vendored/momentarius/` — the momentarius exploit sources from
+  Dopamine-iPhone11 (`momentarius.c`, `momentarius_a12.c`, `momentarius_a13.c`,
+  `utils.c`) behind `jb_compat.{h,m}` (libjailbreak `kread*`/`kwrite*`,
+  `phystokv`/`kvtophys`/`vtophys_lvl`, `gPrimitives`) and `iosurface_map.m`
+  (the `IOSurface_map_withCacheMode` primitive with iOS 26/27 offsets).
+- `Core/Kernel/TrustCacheManager.m` — on PPL devices writes the CDHash entry and
+  entry count through `MomentariusBypassWriteKernelVA()` (then reads back the
+  count to verify); on SPTM/TXM it still refuses instead of writing into
   monitor-owned memory and panicking.
 - `Coordinator/Coordinator.m` — version gate `>=27.0 && <27.3`; pipeline is
-  exploit → sandbox escape → `P_PLATFORM` → CDHash → trust cache (non-fatal) →
-  install → `uicache`. Adds an `InstalledNotSigned` state.
+  exploit → **momentarius PPL bypass** → sandbox escape → `P_PLATFORM` → CDHash
+  → trust cache → install → `uicache`. Adds an `InstalledNotSigned` state.
 - `Vendored/darksword/offsets.m` — iOS 27 offset branch + `terminus_xpf_start`
   (3-arg XPF start with SPTM/TXM images), `grab_images` kernelcache download.
 - `Vendored/xpf` — upstream XPF rebuilt as `libxpf.dylib` (bundles upstream
   ChOma + img4lib). `Vendored/terminus` — Terminus sources, `libgrabkernel2`,
   `partial`, and the `.hwx` ANE model plans.
 
-## The hard limit: permasigning is impossible here
+## PPL bypass (momentarius) and the remaining limit
 
-TrollStore's permasign trick is trust-cache CDHash injection. On every device
-Terminus supports, the trust cache is **not** in kernel-writable memory:
+TrollStore's permasign trick is trust-cache CDHash injection. On PPL devices
+(A12 – A14, e.g. iPhone 11 / SE 2) the trust cache lives in `pmap_cs` pages the
+kernel cannot write directly, so Terminus' kernel r/w alone is not enough.
 
-- **SPTM devices (A15 / M2 and later, iOS 17+):** TXM owns the trust caches in
-  memory the kernel can never map writable.
-- **PPL devices (A12 – A14, e.g. iPhone 11 / SE 2):** the trust cache lives in
-  `pmap_cs` pages the kernel cannot write.
+`Core/Kernel/MomentariusBypass.m` runs the momentarius exploit after Terminus
+succeeds (step 1.5 of the Coordinator pipeline):
 
-Terminus gives kernel r/w only — no SPTM/PPL/TXM bypass — so it **cannot** inject
-trust-cache entries on any supported device. This fork therefore:
+1. Ensures `Documents/kernelcache` exists (`dlkcache()` → `grab_images`) and
+   that XPF is live on it. The same XPF session is what the ChOma trust-cache
+   scan needs.
+2. Resolves the boot constants from XPF and reads their values with the active
+   Terminus KRW: `cpu_ttep`, `gPhysBase`, `gPhysSize`, `gVirtBase`,
+   `ptov_table`, `pointer_mask`, `vm_map.pmap`.
+3. `momentarius_bypass_init()` runs the ported A12/A13 GFX-TTBR bypass; its
+   `momentarius_pplwrite_buf` becomes `gPrimitives.physwritebuf`.
+4. `TrustCacheManager` writes the new CDHash entry + count with
+   `MomentariusBypassWriteKernelVA()` (each 16K page translated through the
+   kernel TTEP tables, then written via the momentarius window PTE). If the
+   read-back count doesn't match, the install reports `InstalledNotSigned`.
 
-- installs the IPA and runs `uicache` (the app appears on the home screen),
-- grants `P_PLATFORM` / sandbox escape for the installing process,
-- but reports **`InstalledNotSigned`**: the installed app is **not** permasigned
-  and will not launch unsigned. The trust-cache write is deliberately refused to
-  avoid a kernel panic.
+Support matrix of the bypass itself (same as momentarius in Dopamine-iPhone11):
 
-This is a property of the hardware monitor, not a bug in the port. A true
-TrollStore-style permasigner on these devices needs a monitor bypass that
-Terminus does not provide.
+- A12 (`CPUFAMILY_ARM_VORTEX_TEMPEST`) and A13 (`CPUFAMILY_ARM_LIGHTNING_THUNDER`)
+  only; iPhone12,3 / iPhone12,5 on **24B119** or iPhone12,1 / iPhone12,3 /
+  iPhone12,5 on **24B156**.
+- A14 is not covered by momentarius, and **SPTM/TXM devices (A15 / M2+)** still
+  have no bypass: the trust-cache step remains refused there and the install
+  finishes as `InstalledNotSigned`.
+
+The first run needs network access (or a kernelcache already in Documents) so
+XPF can resolve the boot constants.
 
 ## Supported range
 

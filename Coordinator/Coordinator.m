@@ -2,6 +2,7 @@
 #import "TerminusExploit.h"
 #import "TerminusCompat.h"
 #import "CodeSignMonitor.h"
+#import "MomentariusBypass.h"
 #import "darksword.h"
 #import "sbx.h"
 #import "../Vendored/darksword/utils.h"
@@ -212,6 +213,17 @@ NSNotificationName const CoordinatorStateChangedNotification = @"CoordinatorStat
             [[NSFileManager defaultManager] removeItemAtURL:tmpDir error:nil];
             [self failWithMessage:exploitError.localizedDescription ?: TSLoc(@"error.exploit")];
             return;
+        }
+
+        // === Step 1.5: PPL bypass (momentarius) ===
+        // Terminus stops at kernel r/w. On A12-A14 (PPL) the trust cache lives
+        // in pmap_cs pages the kernel cannot write, so bring up momentarius'
+        // physical write primitive now; TrustCacheManager needs it in step 5.
+        NSError *pplError = nil;
+        if (MomentariusBypassEnsure(&pplError)) {
+            LOG_INFO("PPL bypass active (momentarius) — trust cache is writable");
+        } else {
+            LOG_WARN("PPL bypass not active: %s", pplError.localizedDescription.UTF8String);
         }
 
         // === Step 2: Sandbox escape ===

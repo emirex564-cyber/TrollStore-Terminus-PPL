@@ -1,5 +1,6 @@
 #import "AppDelegate.h"
 #import "TerminusExploit.h"
+#import "MomentariusBypass.h"
 #import "Logger.h"
 
 @implementation AppDelegate
@@ -15,6 +16,7 @@
 - (void)applicationWillTerminate:(UIApplication *)application {
     // Restore the kernel receive-queue words and release the Terminus socket
     // carrier before exit. Closing the socket first can panic the kernel.
+    MomentariusBypassCleanup();
     [TerminusExploit shutdown];
 }
 

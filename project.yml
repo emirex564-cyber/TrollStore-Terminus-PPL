@@ -20,6 +20,8 @@ targets:
       - path: Vendored/pe
       - path: Vendored/TaskRop
       - path: Vendored/ChOma
+      # momentarius PPL bypass port (Dopamine-iPhone11) + libjailbreak compat shim.
+      - path: Vendored/momentarius
       # Terminus kernel exploit (ANE HWX PlanarMap OOB -> kernel r/w).
       - path: Vendored/terminus/sources
         excludes:
