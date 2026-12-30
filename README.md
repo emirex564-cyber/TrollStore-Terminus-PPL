@@ -15,6 +15,14 @@ that turns Terminus' kernel r/w into a physical write primitive that can reach
 the `pmap_cs` trust cache, so CDHash injection actually works and the installed
 IPA launches as a permasigned app.
 
+## Download (prebuilt unsigned IPA)
+
+- Release: <https://github.com/emirex564-cyber/TrollStore-Terminus-PPL/releases/tag/ios27-ppl-momentarius>
+- IPA: <https://github.com/emirex564-cyber/TrollStore-Terminus-PPL/releases/download/ios27-ppl-momentarius/TrollStoreTerminus.ipa>
+- Size: 3,825,238 bytes · SHA-256: `c3b47e732468e40cc762cfd1fe4af18799437e9b7d7baefb9cd7df51f75c6c8b`
+
+Sign with LCSign / eSign, install, open the app, pick an IPA, and install it.
+
 ## What this fork changes
 
 - `Core/Kernel/TerminusCompat.m` — a `ds_*` compatibility shim that implements
