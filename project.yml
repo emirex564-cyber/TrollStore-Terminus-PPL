@@ -82,6 +82,8 @@ targets:
       - sdk: UIKit.framework
       - sdk: Foundation.framework
       - sdk: CoreFoundation.framework
+      - sdk: IOKit.framework
+      - sdk: IOSurface.framework
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.example.trollstoreterminus
